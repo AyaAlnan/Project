@@ -1,0 +1,30 @@
+name: flutter_application_1
+description: "A new Flutter project."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.6.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_bloc: ^8.1.2
+  bloc: ^8.1.2  
+  http: ^1.1.0
+  google_fonts: ^6.1.0
+  shared_preferences: ^2.2.0
+  connectivity_plus: ^5.0.1
+  flutter_screenutil: ^5.9.0
+  geolocator: ^11.0.0
+  flutter_map: ^6.0.0
+  latlong2: ^0.9.0
+  image_picker: ^1.0.7
+  equatable: ^2.0.5
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true

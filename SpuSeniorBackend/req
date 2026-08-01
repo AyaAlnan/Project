@@ -1,0 +1,511 @@
+You are a senior backend engineer and software architect.
+
+I want you to DESIGN and IMPLEMENT the backend of a “Smart Home Services Platform” using:
+- Node.js
+- Express
+- MongoDB with Mongoose
+
+Follow the instructions and structure EXACTLY in the sections below.
+Do NOT write pseudo-code. I want real, valid, runnable code.
+
+==================================================
+SECTION 1 – SYSTEM OVERVIEW
+==================================================
+
+Create a short overview of the system (4–7 bullet points) explaining:
+
+- Users can register, login, save multiple locations, and book home services (cleaning, electrician, plumber, carpenter, etc.).
+- Service providers can register, set their fixed work location, and accept nearby service requests.
+- Admin can manage users, providers, service categories, requests, and wallets.
+- The platform supports wallet-based payments and cash payments with admin-controlled wallet adjustments.
+- There is a simple AI-like endpoint that recommends the suitable service category based on the problem description text.
+
+==================================================
+SECTION 2 – FEATURES & USE CASES
+==================================================
+
+Base the system on the following FEATURES (this is the functional scope):
+
+1. User System
+   1.1 User Registration (Email / Phone / FirstName / LastName / Password)
+   1.2 User Login (JWT-based)
+   1.3 User can have multiple saved locations:
+       - Add new location via map (latitude, longitude)
+       - Each location includes: locationName, street, buildingFloor, additionalNotes, isDefault
+       - Edit location
+       - Delete location
+       - Set default location
+       - Location history stored with createdAt, updatedAt
+
+2. Service Categories
+   2.1 View service categories (Cleaning, Electrician, Plumber, Carpenter, etc.)
+   2.2 Admin can add / remove / edit service categories
+   2.3 User can filter categories by price range (minPrice, maxPrice) based on a basePrice field
+
+3. Book a Service
+   3.1 Select service category
+   3.2 Write a short problem description
+   3.3 Select preferred date & time
+   3.4 Upload problem photo (optional, stored as URL/path)
+   3.5 Select one of the user’s saved locations (or create a new one inline)
+   3.6 Submit service request (booking)
+
+4. Service Providers Module
+   4.1 Provider registration & login (provider is basically a User with role = PROVIDER)
+   4.2 Provider has ONE fixed work location:
+       - latitude, longitude, addressLine, optional serviceRadiusKm
+   4.3 Provider can see nearby PENDING service requests (sorted by distance)
+   4.4 Provider can Accept / Reject service requests
+   4.5 User receives logical notification state (e.g., status changes in the request)
+
+5. Rating System
+   5.1 User can rate the provider after service completion
+   5.2 User can write optional feedback
+   5.3 Average rating is displayed for each provider (can be computed from ratings)
+
+6. Admin Dashboard (from backend perspective)
+   6.1 Manage users (list, view, activate/deactivate)
+   6.2 Manage service providers
+   6.3 Manage service categories
+   6.4 View and filter service requests
+   6.5 Basic statistics (e.g., number of requests, completed jobs, etc.)
+   6.6 Role-based permissions (roles: USER, PROVIDER, ADMIN, MANAGER)
+
+7. Wallet & Payments (IMPORTANT: READ CAREFULLY)
+   7.1 Every User has a walletBalance (number).
+   7.2 Every Provider has a walletBalance (provider earnings).
+   7.3 A ServiceRequest has:
+       - price (final agreed price)
+       - paymentMethod: WALLET or CASH
+       - paymentStatus: UNPAID or PAID
+   7.4 Admin can:
+       - Top-up any User’s wallet (ADMIN_TOP_UP)
+       - Top-up or adjust any Provider’s wallet (ADMIN_ADJUSTMENT)
+       - Approve or reject provider cash-in requests
+       - Approve or reject provider withdrawal requests
+       - Approve provider earnings for completed jobs (move money to provider wallet)
+
+   7.5 Cash Payment Flow (User pays provider in cash):
+       - User and provider do a job; user pays CASH directly.
+- Provider opens app, selects serviceRequest, submits: “Cash Received” request with amount.
+       - System creates a WalletTransaction:
+           type = CASH_IN_REQUEST
+           status = PENDING
+       - Admin reviews the request:
+           - If APPROVED: User’s walletBalance is increased by that amount
+             (this simulates adding credit to user wallet after cash payment)
+             and the transaction type/status are updated accordingly.
+           - If REJECTED: no wallet change.
+
+   7.6 Provider Earnings:
+       - When a service request is COMPLETED:
+         - Admin reviews and approves earnings.
+         - Provider’s walletBalance is increased by the final price.
+         - A WalletTransaction is created:
+             type = PROVIDER_EARNING
+
+   7.7 Provider Withdrawals:
+       - Provider can request withdrawal from his wallet.
+       - System creates a WalletTransaction:
+           type = WITHDRAWAL_REQUEST
+           status = PENDING
+       - Admin approves:
+           - Provider’s walletBalance is decreased by amount.
+           - Transaction type/status updated (e.g. WITHDRAWAL_APPROVED).
+
+   7.8 WalletTransaction entity tracks:
+       - userId (optional)
+       - providerId (optional)
+       - type (enum)
+       - amount
+       - status (PENDING, APPROVED, REJECTED)
+       - relatedServiceRequestId (optional)
+       - createdAt
+
+   Transaction types include (at least):
+   - ADMIN_TOP_UP
+   - PAYMENT          (wallet payment for a service)
+   - CASH_IN_REQUEST  (provider claims user paid cash)
+   - CASH_IN_APPROVED
+   - PROVIDER_EARNING
+   - WITHDRAWAL_REQUEST
+   - WITHDRAWAL_APPROVED
+   - ADMIN_ADJUSTMENT
+
+
+
+--------------------------------------------------
+NOW, based on the above FEATURES, DO THIS:
+--------------------------------------------------
+
+2.1 List all actors:
+- User (Customer)
+- Service Provider
+- Admin
+- Manager (Admin-like role with limited permissions)
+- System (for background operations)
+- (Optional) Payment System (if you want to simulate integration)
+
+2.2 List all high-level use cases per actor.
+
+2.3 For the most important use cases, write detailed textual use case descriptions with this format:
+- Name:
+- Actor:
+- Goal:
+- Pre-conditions:
+- Main Flow:
+- Alternate Flow(s):
+- Post-conditions:
+
+Cover at least these in detail:
+- Register User
+- Login User
+- Add/Edit/Delete User Location
+- Register Provider
+- Provider sets fixed work location
+- View Service Categories
+- Filter Service Categories by price
+- Book a Service Request
+- Provider views nearby PENDING requests
+- Provider Accepts/Rejects request
+- User Rates Provider
+- Admin manages categories
+- Admin manages users/providers
+- Admin top-ups a user wallet
+- Admin handles provider cash-in request
+- Admin handles provider withdrawal request
+- Provider requests withdrawal
+- User pays with wallet
+- User pays with cash (and provider requests wallet credit)
+- AI recommends service category
+
+2.4 Provide a simple textual description of a Use Case Diagram (no drawing, just text mapping which actors connect to which use cases).
+
+==================================================
+SECTION 3 – ERD / DATA MODEL DESIGN
+==================================================
+
+Design a conceptual ERD-style data model that can be mapped to MongoDB/Mongoose.
+
+List each entity (as if it were a relational table) with:
+- Name
+- Fields (name, type, constraints)
+- Relations (one-to-many, many-to-one, etc.)
+
+Required entities (you can add more if necessary):
+
+1. User
+   - firstName
+   - lastName
+   - email (unique)
+   - phone (unique)
+   - passwordHash
+   - role: enum [USER, PROVIDER, ADMIN, MANAGER]
+   - walletBalance (number)
+- isActive (boolean)
+   - createdAt, updatedAt
+
+2. UserLocation
+   - userId (FK to User)
+   - locationName (Home, Work, etc.)
+   - latitude, longitude
+   - street
+   - buildingFloor
+   - additionalNotes
+   - isDefault (boolean)
+   - createdAt, updatedAt
+
+   Relation: One User has many UserLocations.
+
+3. ServiceCategory
+   - name
+   - description
+   - basePrice
+   - isActive
+   - createdAt, updatedAt
+
+4. ServiceProvider
+   - userId (FK to User with role=PROVIDER)
+   - fixedLatitude
+   - fixedLongitude
+   - addressLine
+   - serviceRadiusKm (optional)
+   - experienceYears
+   - bio
+   - walletBalance (provider earnings)
+   - averageRating (can be computed; optional field)
+   - totalCompletedJobs
+   - createdAt, updatedAt
+
+   Relation: One User can have one ServiceProvider profile (1:1).
+
+5. ServiceRequest (Booking)
+   - userId (FK to User with role=USER)
+   - providerId (FK to ServiceProvider; optional at creation)
+   - serviceCategoryId (FK to ServiceCategory)
+   - userLocationId (FK to UserLocation)
+   - problemDescription
+   - requestedDateTime
+   - photoUrl (optional)
+   - status: enum [PENDING, ACCEPTED, REJECTED, IN_PROGRESS, COMPLETED, CANCELED]
+   - price
+   - paymentMethod: enum [WALLET, CASH]
+   - paymentStatus: enum [UNPAID, PAID]
+   - createdAt, updatedAt
+
+6. Rating
+   - userId (FK to User who gives rating)
+   - providerId (FK to ServiceProvider)
+   - serviceRequestId (FK to ServiceRequest)
+   - score (1–5)
+   - comment (optional)
+   - createdAt
+
+7. WalletTransaction
+   - userId (optional, FK to User)
+   - providerId (optional, FK to ServiceProvider)
+   - type: enum [ADMIN_TOP_UP, PAYMENT, CASH_IN_REQUEST, CASH_IN_APPROVED, PROVIDER_EARNING, WITHDRAWAL_REQUEST, WITHDRAWAL_APPROVED, ADMIN_ADJUSTMENT]
+   - amount (number)
+   - status: enum [PENDING, APPROVED, REJECTED]
+   - relatedServiceRequestId (optional FK)
+   - createdAt
+
+Explain the relations in a short ERD summary text, e.g.:
+- One User has many UserLocations.
+- One ServiceCategory has many ServiceRequests.
+- One ServiceProvider has many ServiceRequests.
+- One ServiceRequest has zero or one Rating.
+- One User or one Provider can have many WalletTransactions.
+
+==================================================
+SECTION 4 – BACKEND IMPLEMENTATION (NODE + EXPRESS + MONGOOSE)
+==================================================
+
+Now, implement the backend.
+
+4.1 Project Setup
+- Propose a folder structure like:
+
+  /src
+    /config
+    /models
+    /controllers
+    /routes
+    /middlewares
+    /services
+    /utils
+    server.js
+
+- Use Express.
+- Use Mongoose to connect to MongoDB.
+- Use environment variables for DB connection string and JWT secret.
+- Show minimal setup code for server.js and DB connection.
+
+4.2 Mongoose Models
+Define Mongoose schemas & models for:
+- User
+- UserLocation
+- ServiceCategory
+- ServiceProvider
+- ServiceRequest
+- Rating
+- WalletTransaction
+
+Include:
+- field types
+- refs for relations
+- timestamps
+- indexes for critical fields (email, phone, maybe provider location with 2dsphere index if you want to support geo queries)
+
+4.3 Authentication & Authorization
+Implement:
+- POST /auth/register   (for user registration)
+- POST /auth/login      (for login)
+
+Requirements:
+- Use bcrypt for password hashing.
+- Return JWT on login.
+- Implement an auth middleware that:
+  - Validates JWT
+  - Attaches user info to req.user
+- Implement a role-based middleware to restrict routes to specific roles, e.g. ADMIN, PROVIDER, USER.
+
+4.4 User Locations API
+Implement a set of routes, for example under /api/locations:
+
+- POST   /api/locations
+  - Creates a new location for the authenticated USER.
+- GET    /api/locations
+  - Returns all locations for the authenticated USER.
+- PUT    /api/locations/:id
+  - Updates a location (only if it belongs to the authenticated USER).
+- DELETE /api/locations/:id
+  - Deletes a location (only if it belongs to the authenticated USER).
+- PATCH  /api/locations/:id/default
+  - Sets this location as default for the user and unsets default on others.
+
+4.5 Service Categories API
+Admin routes:
+- POST   /api/admin/categories
+- PUT    /api/admin/categories/:id
+- DELETE /api/admin/categories/:id
+
+Public routes:
+- GET    /api/categories
+  - Return list of active categories.
+- GET    /api/categories?minPrice=..&maxPrice=..
+  - Filter categories by basePrice range.
+
+4.6 Service Provider API
+- POST   /api/providers/register
+  - Registers a provider (either creates a new User with role=PROVIDER or upgrades an existing user).
+- GET    /api/providers/me
+  - Returns current provider profile.
+- PUT    /api/providers/me
+  - Updates provider profile and fixed work location.
+
+4.7 Service Requests (Bookings) API
+User side:
+- POST /api/requests
+  - Body: serviceCategoryId, userLocationId, problemDescription, requestedDateTime, photoUrl (optional), paymentMethod, optional price.
+  - Creates a ServiceRequest with status = PENDING and paymentStatus = UNPAID.
+- GET /api/requests/my
+  - Lists authenticated user’s service requests.
+
+Provider side:
+- GET /api/providers/requests
+  - Returns PENDING requests near the provider’s fixed location (you can simulate the distance logic or implement real geo queries).
+- PATCH /api/providers/requests/:id/accept
+  - Provider accepts a PENDING request → update providerId and status = ACCEPTED.
+- PATCH /api/providers/requests/:id/reject
+  - Provider rejects the request → status = REJECTED.
+
+Status updates:
+- PATCH /api/requests/:id/status
+  - Allow changing status between IN_PROGRESS, COMPLETED, CANCELED with appropriate validation.
+
+4.8 Ratings API
+- POST /api/ratings
+  - Body: serviceRequestId, score, comment
+  - Validate that:
+    - The request is COMPLETED.
+    - The current user is the owner of that request (userId).
+  - Create Rating and optionally update provider’s averageRating.
+- GET /api/providers/:providerId/ratings
+  - List ratings for a provider.
+
+4.9 Wallet & Payments API (VERY IMPORTANT)
+Implement routes to cover:
+
+1) Get Wallet Info:
+- GET /api/wallet
+  - If current user is a normal user → return user walletBalance + related WalletTransactions.
+  - If current user is a provider → return provider walletBalance + related WalletTransactions.
+
+2) Admin Top-Up:
+- POST /api/admin/wallet/topup-user
+  - Body: userId, amount
+  - Action: increase user.walletBalance, create WalletTransaction type=ADMIN_TOP_UP, status=APPROVED.
+
+- POST /api/admin/wallet/topup-provider
+  - Body: providerId, amount
+  - Action: increase provider.walletBalance, create transaction type=ADMIN_ADJUSTMENT, status=APPROVED.
+
+3) User Pays with Wallet:
+- POST /api/wallet/pay/:requestId
+  - Validate:
+    - Request belongs to user.
+    - Request paymentMethod = WALLET.
+    - User has sufficient walletBalance.
+  - Decrease user.walletBalance by request.price.
+  - Set ServiceRequest.paymentStatus = PAID.
+  - Create WalletTransaction type=PAYMENT, status=APPROVED.
+
+4) Cash Payment & Provider “Cash-In” Request:
+- POST /api/providers/requests/:id/cash-in
+  - Provider indicates that user paid CASH for that service.
+  - Body: amount (should normally equal request.price).
+  - Create WalletTransaction:
+    - providerId = current provider
+    - userId = request.userId (optional if needed)
+    - type = CASH_IN_REQUEST
+    - amount
+    - relatedServiceRequestId = requestId
+    - status = PENDING
+  - Admin later approves or rejects.
+
+- POST /api/admin/wallet/cash-in/:transactionId/approve
+  - On approve:
+    - Find transaction (type=CASH_IN_REQUEST).
+    - Set status=APPROVED and type=CASH_IN_APPROVED (or keep type and track status).
+    - Increase user.walletBalance by amount.
+  - On reject:
+    - Just set status=REJECTED.
+
+5) Provider Earnings from Completed Jobs:
+- POST /api/admin/wallet/provider-earning
+  - Body: providerId, serviceRequestId, amount
+  - Use this to approve earnings for a COMPLETED service request.
+  - Action:
+    - Increase provider.walletBalance.
+    - Create WalletTransaction type=PROVIDER_EARNING, status=APPROVED.
+
+6) Provider Withdrawal Requests:
+- POST /api/providers/wallet/withdraw-request
+  - Body: amount
+  - Validate provider has enough walletBalance.
+  - Create WalletTransaction:
+    - providerId = current provider
+- type = WITHDRAWAL_REQUEST
+    - amount
+    - status = PENDING
+
+- POST /api/admin/wallet/withdraw/:transactionId/approve
+  - On approve:
+    - Ensure type=WITHDRAWAL_REQUEST.
+    - Decrease provider.walletBalance by amount.
+    - Update transaction status=APPROVED (and optionally type=WITHDRAWAL_APPROVED).
+  - On reject:
+    - Set transaction status=REJECTED.
+
+4.10 AI Service Recommendation Endpoint
+- POST /api/ai/recommend-service
+  - Body: { problemDescription: string }
+  - Implementation:
+    - Simple rule-based keyword matching:
+      - If text includes water/leak/pipe → return ServiceCategory for Plumber.
+      - If text includes electric/spark/wire/short → return Electrician.
+      - You can hardcode a few mappings for demonstration.
+  - Return result:
+    - { suggestedCategoryId, suggestedCategoryName }
+
+4.11 Error Handling & Middleware
+- Implement a centralized error handler middleware.
+- Properly handle validation, authentication errors, and not-found errors.
+- Use async/await throughout.
+
+==================================================
+SECTION 5 – EXAMPLE REQUEST BODIES
+==================================================
+
+Provide JSON examples for:
+
+- User registration
+- User login
+- Add user location
+- Create service category
+- Register provider
+- Create service request
+- Accept service request
+- Create rating
+- Admin top-up user wallet
+- User pays with wallet
+- Provider submits cash-in request
+- Admin approves cash-in
+- Provider requests withdrawal
+- Admin approves withdrawal
+- Call AI recommendation endpoint
+
+==================================================
+END
+==================================================
